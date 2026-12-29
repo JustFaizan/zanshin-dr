@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZANSHIN-DR | Tactical Command Hub</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #ffffff; color: #24292e; }
+        .tactical-header {
+            background: linear-gradient(90deg, #f8f9fa 0%, rgba(31,111,235,0.08) 100%);
+            border: 1px solid #e1e4e8;
+            border-left: 5px solid #1f6feb;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- LOGIN OVERLAY -->
+    <div id="login-container" class="fixed inset-0 bg-gray-50 flex items-center justify-center z-50">
+        <div class="max-w-md w-full mx-4 p-8 bg-white border border-gray-200 rounded-xl shadow-xl">
+            <div class="text-center mb-6">
+                <h1 class="text-2xl font-extrabold text-blue-600">🛡️ ZANSHIN-DR</h1>
+                <p class="text-xs text-gray-500 mt-1">Multi-hazard disaster response console</p>
+                <p class="text-xs text-emerald-600 font-semibold mt-1">Secure command access</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200 mb-6">
+                <button onclick="switchTab('login')" id="btn-tab-login" class="flex-1 pb-2 font-bold text-blue-600 border-b-2 border-blue-600 text-sm">🔑 Commander Login</button>
+                <button onclick="switchTab('reset')" id="btn-tab-reset" class="flex-1 pb-2 font-semibold text-gray-400 text-sm">🔄 Reset Password</button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="tab-content-login">
+                <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">Username</label>
+                        <input type="text" id="login-username" autocomplete="username" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">Password</label>
+                        <input type="password" id="login-password" autocomplete="current-password" class="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div id="login-error" class="text-red-500 text-xs hidden"></div>
+                    <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg transition">Sign in</button>
+                    <p class="text-[11px] text-gray-400 text-center">Prototype console. Credentials are set by the server (see README).</p>
+                </form>
+            </div>
+
+            <!-- Reset Form -->
+            <div id="tab-content-reset" class="hidden space-y-4">
+                <p class="text-xs text-gray-600">A one-time reset code is printed to the server terminal.</p>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">Username</label>
+                    <input type="text" id="reset-username" class="w-full px-3 py-2 border rounded-lg">
+                </div>
+                <button onclick="requestOtp()" class="w-full py-2 bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold rounded-lg">Print reset code to terminal</button>
+                
+                <div id="otp-section" class="hidden space-y-3 pt-3 border-t">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">6-digit reset code</label>
+                        <input type="text" id="reset-otp" maxlength="6" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">New Password</label>
+                        <input type="password" id="reset-new-password" class="w-full px-3 py-2 border rounded-lg">
+                    </div>
+                    <button onclick="submitReset()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg">Update Password</button>
+                </div>
+                <div id="reset-msg" class="text-xs font-semibold"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP WRAPPER -->
+    <div id="app-wrapper" class="flex flex-1 hidden">
+        
+        <!-- SIDEBAR -->
+        <aside class="w-72 bg-gray-50 border-r border-gray-200 flex flex-col p-5 shrink-0">
+            <div class="text-center pb-4 border-b border-gray-200">
+                <h2 class="text-lg font-extrabold text-blue-600">🛡️ ZANSHIN-DR</h2>
+                <p class="text-xs text-gray-500 mt-1">Tactical Command Sidebar</p>
+            </div>
+
+            <nav class="mt-6 space-y-2 flex-1">
+                <button onclick="switchView('dashboard')" id="nav-dashboard" class="w-full text-left px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 font-semibold text-sm transition">📊 Command Dashboard & Map</button>
+                <button onclick="switchView('telemetry')" id="nav-telemetry" class="w-full text-left px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 font-semibold text-sm transition">🔬 Advanced Telemetry & Logs</button>
+                <button onclick="switchView('sop')" id="nav-sop" class="w-full text-left px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 font-semibold text-sm transition">📋 SOP & Architecture</button>
+            </nav>
+
+            <div class="border-t border-gray-200 pt-4 mt-4 space-y-3">
+                <div>
+                    <span class="text-xs text-gray-500 uppercase font-semibold">Active Commander</span>
+                    <div id="sidebar-username" class="font-bold text-gray-800 text-sm"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-600 mb-1">Disaster Scenario</label>
+                    <select id="scenario-select" onchange="changeScenario(this.value)" class="w-full px-3 py-1.5 border rounded-lg text-sm bg-white">
+                        <option value="live">🔁 Live feed (hardware / auto-cycling sim)</option>
+                        <option value="nominal">🟢 Nominal state (baseline)</option>
+                        <option value="flood">🚨 Severe flash flood (inundation)</option>
+                        <option value="fire">🔥 Wildfire surge (thermal anomaly)</option>
+                    </select>
+                </div>
+                <div class="text-xs text-gray-500 space-y-1 pt-2">
+                    <div>Node ID: <code>ZDR-NODE-01</code></div>
+                    <div>Radio: <code>ESP-NOW / LoRa (planned)</code></div>
+                </div>
+                <button onclick="logout()" class="w-full py-2 bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs rounded-lg border border-red-200 transition">🔒 Logout Commander</button>
+            </div>
+        </aside>
+
+        <!-- CONTENT AREA -->
+        <main class="flex-1 flex flex-col p-6 overflow-y-auto">
+            
+            <!-- HEADER -->
+            <header class="tactical-header p-4 rounded-xl mb-6 flex items-center justify-between shadow-sm">
+                <div>
+                    <h1 class="text-xl font-extrabold text-blue-600 flex items-center gap-2">
+                        🛡️ ZANSHIN-DR — Tactical Command Dashboard
+                    </h1>
+                    <p class="text-xs text-gray-500 mt-0.5">Zero-latency Autonomous Network for Situational Hydrological Inundation and Disaster Response</p>
+                </div>
+                <div>
+                    <span class="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-1.5 rounded-lg text-xs font-bold">
+                        👤 Commander: <span id="header-username"></span>
+                    </span>
+                </div>
+            </header>
+
+            <!-- VIEW 1: DASHBOARD & MAP -->
+            <div id="view-dashboard" class="space-y-6">
+                <!-- Alert Banner -->
+                <div id="alert-banner" class="p-4 rounded-xl shadow-sm border-l-4 transition"></div>
+
+                <!-- Hazard Channels -->
+                <div>
+                    <h4 class="text-sm font-bold text-gray-700 mb-3">🔬 Hazard channels (Understand stage)</h4>
+                    <div id="channels-row" class="grid grid-cols-4 gap-4"></div>
+                </div>
+
+                <!-- KPI Row -->
+                <div class="grid grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 border-t-4 border-t-blue-600 shadow-sm">
+                        <div class="text-xs text-gray-500 uppercase font-semibold">Water Depth</div>
+                        <div class="text-2xl font-extrabold text-blue-600 my-1"><span id="kpi-depth">—</span> <span class="text-sm text-gray-500 font-normal">cm</span></div>
+                        <div class="text-xs text-emerald-600">Flow Velocity: <span id="kpi-flow">—</span> m/s</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 border-t-4 border-t-blue-500 shadow-sm">
+                        <div class="text-xs text-gray-500 uppercase font-semibold">Flow Velocity</div>
+                        <div class="text-2xl font-extrabold text-blue-500 my-1"><span id="kpi-flow-2">—</span> <span class="text-sm text-gray-500 font-normal">m/s</span></div>
+                        <div class="text-xs text-blue-500">Stream velocity</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 border-t-4 border-t-emerald-600 shadow-sm">
+                        <div class="text-xs text-gray-500 uppercase font-semibold">Node Battery</div>
+                        <div class="text-2xl font-extrabold text-emerald-600 my-1"><span id="kpi-battery">—</span> <span class="text-sm text-gray-500 font-normal">V</span></div>
+                        <div class="text-xs text-emerald-600">Li-ion cell voltage</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-gray-200 border-t-4 border-t-purple-600 shadow-sm">
+                        <div class="text-xs text-gray-500 uppercase font-semibold">Mesh RSSI Signal</div>
+                        <div class="text-2xl font-extrabold text-purple-600 my-1"><span id="kpi-rssi">—</span> <span class="text-sm text-gray-500 font-normal">dBm</span></div>
+                        <div class="text-xs text-purple-600">Radio link strength</div>
+                    </div>
+                </div>
+
+                <!-- Split Map & Charts / Verify -->
+                <div class="grid grid-cols-5 gap-6">
+                    <div class="col-span-3 space-y-6">
+                        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3">🗺️ Tactical Evacuation & Threat Map</h4>
+                            <div id="tactical-map" class="w-full h-[400px] rounded-lg z-10"></div>
+                        </div>
+
+                        <div id="verify-panel" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                            <h4 class="text-sm font-bold text-gray-700 mb-2">🛡️ Verify — Closed-Loop Response Tracking</h4>
+                            <div id="verify-status" class="p-3 rounded-lg text-sm mb-3"></div>
+                            <div class="border-t pt-2">
+                                <span class="text-xs font-bold text-gray-600">Audit Trail:</span>
+                                <ul id="verify-history" class="text-xs text-gray-500 space-y-1 mt-1 max-h-32 overflow-y-auto"></ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-span-2 space-y-6">
+                        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3">📈 Real-Time Water Stage Telemetry Stream</h4>
+                            <div class="h-48">
+                                <canvas id="telemetryChart"></canvas>
+                            </div>
+                            <div class="bg-gray-50 p-3 rounded-lg border border-gray-200 text-xs text-gray-600 mt-3">
+                                <b>Local operation:</b><br>
+                                • <b>Radio mesh:</b> ESP-NOW / LoRa (planned; simulated here)<br>
+                                • <b>Cloud dependency:</b> <code>none — runs locally</code><br>
+                                • <b>Dispatch latency:</b> design target <code>&lt; 180 ms</code> (not measured)
+                            </div>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3">🎯 Response Reliability Score (Rscore)</h4>
+                            <div class="grid grid-cols-3 gap-4 items-center">
+                                <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-xl text-center shadow-md">
+                                    <div class="text-[10px] font-bold uppercase tracking-wider">Overall Rscore</div>
+                                    <div id="rscore-total" class="text-3xl font-black my-1">100</div>
+                                    <div class="text-[10px] opacity-85">Out of 100</div>
+                                </div>
+                                <div class="col-span-2 grid grid-cols-5 gap-2 text-center">
+                                    <div class="bg-gray-50 p-2 rounded border"><div class="text-[10px] text-gray-500 font-bold">D</div><div id="rscore-d" class="font-extrabold text-sm text-blue-600">20</div></div>
+                                    <div class="bg-gray-50 p-2 rounded border"><div class="text-[10px] text-gray-500 font-bold">A</div><div id="rscore-a" class="font-extrabold text-sm text-blue-600">20</div></div>
+                                    <div class="bg-gray-50 p-2 rounded border"><div class="text-[10px] text-gray-500 font-bold">C</div><div id="rscore-c" class="font-extrabold text-sm text-blue-600">20</div></div>
+                                    <div class="bg-gray-50 p-2 rounded border"><div class="text-[10px] text-gray-500 font-bold">T</div><div id="rscore-t" class="font-extrabold text-sm text-blue-600">20</div></div>
+                                    <div class="bg-gray-50 p-2 rounded border"><div class="text-[10px] text-gray-500 font-bold">G</div><div id="rscore-g" class="font-extrabold text-sm text-blue-600">20</div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: TELEMETRY & LOGS -->
+            <div id="view-telemetry" class="hidden space-y-6">
+                <h3 class="text-lg font-bold text-gray-800">🔬 Advanced Multi-Channel Sensor Analytics</h3>
+                <p class="text-sm text-gray-500">Detailed diagnostic logs from deployed field nodes and environmental sensors.</p>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-xl border shadow-sm space-y-3">
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Water Depth Stage</span><span id="log-water" class="font-bold text-blue-600">—</span></div>
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Stream Flow Velocity</span><span id="log-flow" class="font-bold text-blue-600">—</span></div>
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Gas / Smoke PPM</span><span id="log-gas" class="font-bold text-blue-600">—</span></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border shadow-sm space-y-3">
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Node Battery Voltage</span><span id="log-battery" class="font-bold text-emerald-600">—</span></div>
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Mesh Signal RSSI</span><span id="log-rssi" class="font-bold text-purple-600">—</span></div>
+                        <div class="flex justify-between items-center"><span class="text-sm font-semibold text-gray-600">Sensor Temperature</span><span id="log-temp" class="font-bold text-orange-600">—</span></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border shadow-sm">
+                    <h4 class="text-sm font-bold text-gray-700 mb-3">📋 Complete Telemetry History Buffer</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-gray-50 border-b">
+                                <tr><th class="p-3 font-semibold text-gray-600">Timestamp</th><th class="p-3 font-semibold text-gray-600">Water Depth (cm)</th><th class="p-3 font-semibold text-gray-600">Flow Rate (m/s)</th></tr>
+                            </thead>
+                            <tbody id="telemetry-table-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 3: SOP & ARCHITECTURE -->
+            <div id="view-sop" class="hidden space-y-6">
+                <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
+                    <h4 class="text-lg font-bold text-blue-600">ZANSHIN-DR: multi-hazard disaster response and early-warning architecture</h4>
+                    <hr class="border-gray-200">
+                    <p class="text-sm font-semibold text-gray-700">Core Pillars of ZANSHIN-DR:</p>
+                    <ul class="list-disc pl-5 text-sm text-gray-600 space-y-2">
+                        <li><b>Understand Stage:</b> Multi-sensor data fusion (Ultrasonic water depth, vibration/seismic landslide sensors, MQ-2 gas/smoke monitors, and DHT22 thermal sensors) communicating over localized ESP-NOW / LoRa peer-to-peer RF mesh.</li>
+                        <li><b>Decide Stage:</b> Edge intelligence running locally on field nodes without relying on cloud availability, ensuring zero latency during network blackouts.</li>
+                        <li><b>Verify Stage:</b> Automated closed-loop responder tracking that demands first responder radio acknowledgement and GPS movement confirmation within a configured window, escalating automatically if unacknowledged.</li>
+                        <li><b>Rscore Index:</b> Weighted reliability scoring algorithm evaluating Detection (D), Acknowledgement (A), Communication (C), Time Compliance (T), and Coverage (G).</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- FOOTER -->
+            <footer class="mt-auto pt-6 border-t border-gray-200 text-center text-xs text-gray-500 space-y-1">
+                <p><b>ZANSHIN-DR</b> &nbsp;|&nbsp; Prototype: simulated data, not for operational or life-safety use</p>
+                <p class="text-[10px] text-gray-400">MIT licensed · See DISCLAIMER.md</p>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let token = localStorage.getItem("zdr_token");
+        let username = localStorage.getItem("zdr_username");
+        let map = null;
+        let mapMarker = null;
+        let floodCircle = null;
+        let routePolyline = null;
+        let telemetryChart = null;
+
+        let firstState = true;
+
+        // Escape server-supplied strings before putting them in innerHTML.
+        function esc(value) {
+            return String(value).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        }
+
+        // fetch() wrapper that sends the bearer token and logs out on 401.
+        async function api(path, options = {}) {
+            const headers = Object.assign({'Content-Type': 'application/json'}, options.headers || {});
+            if (token) headers['Authorization'] = 'Bearer ' + token;
+            const res = await fetch(path, Object.assign({}, options, {headers}));
+            if (res.status === 401 && token) {
+                logout();
+                throw new Error('Session expired');
+            }
+            return res;
+        }
+
+        // Init App state
+        if (token && username) {
+            showApp(username);
+        }
+
+        function switchTab(tab) {
+            if (tab === 'login') {
+                document.getElementById('tab-content-login').classList.remove('hidden');
+                document.getElementById('tab-content-reset').classList.add('hidden');
+                document.getElementById('btn-tab-login').className = 'flex-1 pb-2 font-bold text-blue-600 border-b-2 border-blue-600 text-sm';
+                document.getElementById('btn-tab-reset').className = 'flex-1 pb-2 font-semibold text-gray-400 text-sm';
+            } else {
+                document.getElementById('tab-content-login').classList.add('hidden');
+                document.getElementById('tab-content-reset').classList.remove('hidden');
+                document.getElementById('btn-tab-reset').className = 'flex-1 pb-2 font-bold text-blue-600 border-b-2 border-blue-600 text-sm';
+                document.getElementById('btn-tab-login').className = 'flex-1 pb-2 font-semibold text-gray-400 text-sm';
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value;
+            const p = document.getElementById('login-password').value;
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({username: u, password: p})
+                });
+                const data = await res.json();
+                if (data.success) {
+                    token = data.token;
+                    localStorage.setItem("zdr_token", data.token);
+                    localStorage.setItem("zdr_username", data.username);
+                    showApp(data.username);
+                } else {
+                    showLoginError(data.detail || "Authentication failed");
+                }
+            } catch (err) {
+                showLoginError("Connection error to backend server");
+            }
+        }
+
+        function showLoginError(msg) {
+            const errDiv = document.getElementById('login-error');
+            errDiv.textContent = msg;
+            errDiv.classList.remove('hidden');
+        }
+
+        async function requestOtp() {
+            const u = document.getElementById('reset-username').value;
+            const res = await fetch('/api/auth/reset-request', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username: u})
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('otp-section').classList.remove('hidden');
+                document.getElementById('reset-msg').textContent = "If the user exists, a reset code was printed to the server terminal.";
+                document.getElementById('reset-msg').className = "text-xs font-semibold text-emerald-600";
+            } else {
+                document.getElementById('reset-msg').textContent = data.detail;
+                document.getElementById('reset-msg').className = "text-xs font-semibold text-red-500";
+            }
+        }
+
+        async function submitReset() {
+            const u = document.getElementById('reset-username').value;
+            const otp = document.getElementById('reset-otp').value;
+            const np = document.getElementById('reset-new-password').value;
+            const res = await fetch('/api/auth/reset-password', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({username: u, otp: otp, new_password: np})
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.getElementById('reset-msg').textContent = data.message;
+                document.getElementById('reset-msg').className = "text-xs font-semibold text-emerald-600";
+                setTimeout(() => switchTab('login'), 1500);
+            } else {
+                document.getElementById('reset-msg').textContent = data.detail;
+                document.getElementById('reset-msg').className = "text-xs font-semibold text-red-500";
+            }
+        }
+
+        function showApp(uname) {
+            document.getElementById('login-container').classList.add('hidden');
+            document.getElementById('app-wrapper').classList.remove('hidden');
+            document.getElementById('sidebar-username').textContent = uname;
+            document.getElementById('header-username').textContent = uname;
+            initMap();
+            initChart();
+            startTelemetryPoll();
+        }
+
+        function logout() {
+            localStorage.removeItem("zdr_token");
+            localStorage.removeItem("zdr_username");
+            location.reload();
+        }
+
+        function switchView(view) {
+            ['dashboard', 'telemetry', 'sop'].forEach(v => {
+                document.getElementById('view-' + v).classList.add('hidden');
+                document.getElementById('nav-' + v).className = 'w-full text-left px-4 py-2.5 rounded-lg text-gray-600 hover:bg-gray-100 font-semibold text-sm transition';
+            });
+            document.getElementById('view-' + view).classList.remove('hidden');
+            document.getElementById('nav-' + view).className = 'w-full text-left px-4 py-2.5 rounded-lg bg-blue-50 text-blue-700 font-semibold text-sm transition';
+        }
+
+        function initMap() {
+            if (map) return;
+            map = L.map('tactical-map').setView([22.7196, 75.8577], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('telemetryChart').getContext('2d');
+            telemetryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Water Depth (cm)',
+                        data: [],
+                        borderColor: '#1f6feb',
+                        backgroundColor: 'rgba(31, 111, 235, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        async function changeScenario(val) {
+            await api('/api/scenario', {
+                method: 'POST',
+                body: JSON.stringify({scenario: val})
+            });
+            pollOnce();
+        }
+
+        async function pollOnce() {
+            try {
+                const res = await api('/api/state');
+                updateUI(await res.json());
+            } catch (e) {
+                console.error("Poll error", e);
+            }
+        }
+
+        function startTelemetryPoll() {
+            pollOnce();
+            setInterval(pollOnce, 2000);
+        }
+
+        function updateUI(data) {
+            const t = data.telemetry;
+            const level = data.hazard_level;
+            const critical = data.critical;
+            const th = data.thresholds;
+            const names = {"flood": "Flood stage", "landslide": "Seismic / vibration", "gas": "Gas / smoke", "air_quality": "Air quality"};
+            const namesAt = lvl => Object.entries(data.channels).filter(([, v]) => v === lvl).map(([k]) => names[k] || k).join(', ');
+            const src = esc(t.source);
+
+            if (firstState) {
+                document.getElementById('scenario-select').value = data.scenario;
+                firstState = false;
+            }
+
+            // Alert banner
+            const banner = document.getElementById('alert-banner');
+            if (level === 'CRITICAL') {
+                banner.className = "p-4 rounded-xl shadow-sm border-l-4 bg-red-50 border-red-500";
+                banner.innerHTML = `<div class="flex justify-between items-center"><div><h3 class="text-red-700 font-bold text-base">🚨 CRITICAL — EVACUATION PROTOCOL ENGAGED</h3><p class="text-xs text-gray-700 mt-1">Critical threshold exceeded on: <b>${namesAt('CRITICAL')}</b>. Water stage ${t.water_depth_cm} cm (critical above ${th.water_depth_critical_cm} cm). Closed-loop verification active. Source: <code>${src}</code></p></div><span class="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">CRITICAL</span></div>`;
+            } else if (level === 'WATCH') {
+                banner.className = "p-4 rounded-xl shadow-sm border-l-4 bg-amber-50 border-amber-500";
+                banner.innerHTML = `<div class="flex justify-between items-center"><div><h3 class="text-amber-800 font-bold text-base">⚠️ WATCH — ELEVATED READINGS</h3><p class="text-xs text-gray-700 mt-1">Elevated readings on: <b>${namesAt('WATCH')}</b>. Water stage ${t.water_depth_cm} cm. Monitoring continues; no evacuation order issued. Source: <code>${src}</code></p></div><span class="bg-amber-500 text-white px-3 py-1 rounded-full text-xs font-bold">WATCH</span></div>`;
+            } else {
+                banner.className = "p-4 rounded-xl shadow-sm border-l-4 bg-emerald-50 border-emerald-500";
+                banner.innerHTML = `<div class="flex justify-between items-center"><div><h3 class="text-emerald-800 font-bold text-base">🟢 ALL CHANNELS NOMINAL</h3><p class="text-xs text-gray-700 mt-1">Water stage ${t.water_depth_cm} cm. All monitored channels are within normal bands.</p></div><span class="bg-emerald-600 text-white px-3 py-1 rounded-full text-xs font-bold">NORMAL</span></div>`;
+            }
+
+            // Channels
+            const channelsRow = document.getElementById('channels-row');
+            channelsRow.innerHTML = '';
+            const channelLabels = { "flood": "🌊 Flood Stage", "landslide": "⛰️ Seismic / Vibration", "gas": "🔥 Gas / Smoke PPM", "air_quality": "🌫️ Air Quality Index" };
+            for (const [ch, lvl] of Object.entries(data.channels)) {
+                const color = lvl === 'NORMAL' ? '#5cb85c' : (lvl === 'WATCH' ? '#f0ad4e' : '#d9534f');
+                const icon = lvl === 'NORMAL' ? '🟢' : (lvl === 'WATCH' ? '🟡' : '🔴');
+                channelsRow.innerHTML += `<div class="bg-white border rounded-xl p-3 text-center shadow-sm" style="border-top: 4px solid ${color}"><div class="text-[10px] font-bold text-gray-500 uppercase">${channelLabels[ch] || ch}</div><div class="text-base font-bold mt-1" style="color: ${color}">${icon} ${lvl}</div></div>`;
+            }
+
+            // KPIs
+            document.getElementById('kpi-depth').textContent = t.water_depth_cm;
+            document.getElementById('kpi-flow').textContent = t.flow_rate_mps;
+            document.getElementById('kpi-flow-2').textContent = t.flow_rate_mps;
+            document.getElementById('kpi-battery').textContent = t.battery_v;
+            document.getElementById('kpi-rssi').textContent = t.mesh_rssi_dbm;
+
+            // Telemetry Log / Advanced
+            document.getElementById('log-water').textContent = t.water_depth_cm + " cm";
+            document.getElementById('log-flow').textContent = t.flow_rate_mps + " m/s";
+            document.getElementById('log-gas').textContent = (t.gas_smoke_ppm || 15.0) + " ppm";
+            document.getElementById('log-battery').textContent = t.battery_v + " V";
+            document.getElementById('log-rssi').textContent = t.mesh_rssi_dbm + " dBm";
+            document.getElementById('log-temp').textContent = (t.temp_c || 28.5) + " °C";
+
+            const tbody = document.getElementById('telemetry-table-body');
+            tbody.innerHTML = '';
+            (data.telemetry_log || []).slice().reverse().forEach(row => {
+                tbody.innerHTML += `<tr class="border-b hover:bg-gray-50"><td class="p-2">${row.timestamp}</td><td class="p-2">${row.water_depth_cm}</td><td class="p-2">${row.flow_rate_mps}</td></tr>`;
+            });
+
+            // Rscore
+            const rs = data.rscore;
+            document.getElementById('rscore-total').textContent = rs.total;
+            document.getElementById('rscore-d').textContent = rs.detection;
+            document.getElementById('rscore-a').textContent = rs.acknowledgement;
+            document.getElementById('rscore-c').textContent = rs.communication;
+            document.getElementById('rscore-t').textContent = rs.time_compliance;
+            document.getElementById('rscore-g').textContent = rs.coverage;
+
+            // Verify Panel
+            const vDiv = document.getElementById('verify-status');
+            const hList = document.getElementById('verify-history');
+            hList.innerHTML = '';
+            if (!data.incident) {
+                vDiv.className = "p-3 rounded-lg text-sm bg-gray-50 border border-dashed text-gray-500 text-center";
+                vDiv.textContent = "No active incident. The Verify closed-loop protocol opens automatically upon detecting a CRITICAL sensor breach.";
+            } else {
+                const inc = data.incident;
+                if (inc.state === 'CONFIRMED') {
+                    vDiv.className = "p-3 rounded-lg text-sm bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold";
+                    vDiv.textContent = "✅ Closed-Loop Verified — Response Confirmed & Secured";
+                } else if (inc.state === 'ESCALATED') {
+                    vDiv.className = "p-3 rounded-lg text-sm bg-red-50 text-red-800 border border-red-200 font-semibold";
+                    vDiv.textContent = "🚨 ESCALATED — No field confirmation received in time";
+                } else {
+                    vDiv.className = "p-3 rounded-lg text-sm bg-amber-50 text-amber-800 border border-amber-200 font-semibold";
+                    vDiv.textContent = "⏳ Awaiting First Responder Radio Acknowledgement (" + inc.elapsed_s + "s elapsed)";
+                }
+                inc.history.forEach(h => {
+                    hList.innerHTML += `<li>• <code>${esc(h)}</code></li>`;
+                });
+            }
+
+            // Chart update
+            if (telemetryChart) {
+                telemetryChart.data.labels = data.telemetry_log.map(x => x.timestamp);
+                telemetryChart.data.datasets[0].data = data.telemetry_log.map(x => x.water_depth_cm);
+                telemetryChart.update('none');
+            }
+
+            // Map update
+            const mc = data.map_config;
+            const nLat = mc.center_lat + 0.005;
+            const nLon = mc.center_lon - 0.005;
+
+            if (mapMarker) map.removeLayer(mapMarker);
+            if (floodCircle) map.removeLayer(floodCircle);
+            if (routePolyline) map.removeLayer(routePolyline);
+
+            mapMarker = L.marker([nLat, nLon]).addTo(map)
+                .bindPopup(`Sensor node: ${t.water_depth_cm} cm`)
+                .bindTooltip(`Node 01: ${critical ? 'CRITICAL' : 'NORMAL'}`);
+
+            if (critical) {
+                floodCircle = L.circle([nLat, nLon], {
+                    radius: mc.inundation_radius_m,
+                    color: '#FF0000',
+                    fillColor: '#FF2B2B',
+                    fillOpacity: 0.45
+                }).addTo(map);
+
+                const route = [
+                    [mc.center_lat + 0.002, mc.center_lon - 0.010],
+                    [mc.center_lat - 0.002, mc.center_lon - 0.008],
+                    [mc.center_lat - 0.005, mc.center_lon + 0.002]
+                ];
+                routePolyline = L.polyline(route, {color: '#00DD44', weight: 6, opacity: 0.9}).addTo(map);
+            }
+        }
+    </script>
+</body>
+</html>

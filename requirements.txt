@@ -1,0 +1,10 @@
+streamlit>=1.37
+folium>=0.17
+streamlit-folium>=0.23
+pyserial>=3.5
+pandas>=2.2
+PyJWT>=2.8.0
+bcrypt>=4.1.0
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+pydantic>=2.6.0
