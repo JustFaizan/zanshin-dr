@@ -294,17 +294,6 @@ zanshin-dr/
 | Latency | The "< 180 ms" figure is a design target, not a measurement |
 | Thresholds | Illustrative, not site-calibrated |
 
-## Roadmap
-
-- [ ] Probabilistic sensor fusion (e.g. Isolation Forest) in place of "most severe wins"
-- [ ] Real responder hardware (LoRa handheld) with GPS-based movement check
-- [ ] Satellite and weather feed ingestion
-- [ ] Multi-node fleet over LoRaWAN
-- [ ] CAP-based alert dispatch (SMS / IVR)
-- [ ] Offline routing over a pre-downloaded road graph
-- [ ] Vendor the front-end libraries so the console works offline
-- [ ] Persistent storage and a user database
-
 ## License and disclaimer
 
 Released under the [MIT License](LICENSE). Provided "as is", without warranty or liability; see [DISCLAIMER.md](DISCLAIMER.md).
